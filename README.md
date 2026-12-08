@@ -62,6 +62,26 @@ not record the range and General MIDI's default is ±2. In a `Composition`, `pit
 adds one and `PitchBend.value(semitones:range:)` computes the value for a bend in semitones.
 Round-tripped in the tests.
 
+## Layers (0.6.0)
+
+`LayerSplitter` splits a merged part — typically a transcription — into layers that never
+overlap: when a chord starts while other notes still sound, it is almost always another
+instrument.
+
+```swift
+let split = file.layerSplit()              // LayerOptions.default: 40 / 25 / 30 / 30 ms, 15 layers
+split.layers.map(\.count)                  // [3329, 522, 35]
+split.drums.count                          // 115 — channel 10, untouched
+try file.layered(split).write(to: url)     // one track per layer, own channel; drums on 10
+```
+
+Slivers under `minimumLength` are joined to a touching same-pitch note (within `joinGap`) or
+dropped; back-to-back notes of normal length are *kept apart*, since they are retriggers (gates,
+repeated stabs). Notes within `chordTolerance` of a chord's first note are one chord; each chord
+goes to the first layer silent by its start, allowing `legato` of overhang. Past
+`maximumLayers` a chord shares the layer that falls silent soonest and is counted in `crowded`.
+On two 500-second trance stem transcriptions it gives 3,329 / 522 / 35 and 7,232 / 539 / 27.
+
 ## Two findings that shaped the API
 
 **The key signature in the file is almost always a lie.** Across the corpus, every single key
